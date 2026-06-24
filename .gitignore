@@ -1,0 +1,23 @@
+__pycache__/
+*.py[cod]
+*.pyo
+*.orig
+*.log
+*.cache
+*.ipynb_checkpoints
+
+# Model weights / artifacts
+*.pt
+*.pth
+*.ckpt
+
+# Generated outputs
+*.png
+
+# Data artifacts (optional large files)
+*.csv
+*.json
+
+# OS files
+.DS_Store
+Thumbs.db

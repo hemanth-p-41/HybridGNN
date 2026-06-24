@@ -9,11 +9,12 @@ def load_system():
     # Return mock structures for demo bounds since we may not have trained models readily available.
     try:
         from model import HybridGNN
-        model = HybridGNN(in_channels=768+7, hidden_channels=64, out_channels=2)
-        model.load_state_dict(torch.load("hybrid_model.pt", map_location='cpu'))
+        model = HybridGNN(in_channels=768+5, hidden_channels=256, out_channels=2)
+        model.load_state_dict(torch.load("hybrid_model.pt", map_location='cpu', weights_only=True))
         model.eval()
         return model
-    except:
+    except Exception as e:
+        st.write(f"Error loading model: {e}")
         return None
 
 st.title("🛡️ Social Bot Detection System")
@@ -37,11 +38,11 @@ if input_option == "Manual Input":
             st.error("Model not trained!")
         else:
             with st.spinner("Analyzing graph structure & features..."):
-                # Simulate feature injection
-                sim_x = torch.zeros(1, 768+7)
+                # Simulate feature injection (768 BERT + 5 behavioral)
+                sim_x = torch.zeros(1, 768+5)
                 # Assign simple behavior proxy
-                sim_x[0, -7] = (followers+1)/(followings+1) # follow ratio
-                sim_x[0, -3] = np.log(tweets+1) # entropy proxy
+                sim_x[0, 768] = (followers+1)/(followings+1) # follow ratio
+                sim_x[0, 772] = np.log(tweets+1)   # tweet entropy proxy
                 
                 # Predict
                 out = model(sim_x, torch.tensor([[0], [0]], dtype=torch.long))

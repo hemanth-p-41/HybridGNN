@@ -1,10 +1,10 @@
 import torch
 import torch.nn.functional as F
-from torch.nn import Linear, BatchNorm1d, Parameter
+from torch.nn import Linear, BatchNorm1d, Parameter, Dropout
 from torch_geometric.nn import GCNConv, GATv2Conv
 
 class SimpleGNN(torch.nn.Module):
-    def __init__(self, in_channels, hidden_channels, out_channels, dropout=0.5):
+    def __init__(self, in_channels, hidden_channels=256, out_channels=2, dropout=0.5):
         super(SimpleGNN, self).__init__()
         self.conv1 = GCNConv(in_channels, hidden_channels)
         self.bn1 = BatchNorm1d(hidden_channels)
@@ -20,16 +20,22 @@ class SimpleGNN(torch.nn.Module):
         return x
 
 class HybridGNN(torch.nn.Module):
-    def __init__(self, in_channels, hidden_channels, out_channels, heads=4, dropout=0.5):
+    def __init__(self, in_channels, hidden_channels=256, out_channels=2, heads=4, dropout=0.5):
         super(HybridGNN, self).__init__()
         self.dropout = dropout
         
+        # Structural 
         self.gcn = GCNConv(in_channels, hidden_channels)
         self.bn1 = BatchNorm1d(hidden_channels)
         
+        # Attention
         self.gat = GATv2Conv(hidden_channels, out_channels, heads=heads, concat=False)
         self.gcn2 = GCNConv(hidden_channels, out_channels)
         
+        # Residual projection
+        self.residual_proj = Linear(in_channels, out_channels)
+        
+        # Learnable fusion
         self.alpha = Parameter(torch.tensor(0.5))
 
     def forward(self, x, edge_index):
@@ -42,4 +48,7 @@ class HybridGNN(torch.nn.Module):
         out_gat = self.gat(h1, edge_index)
         
         fused = self.alpha * out_gcn + (1 - self.alpha) * out_gat
-        return fused
+        
+        # Add residual
+        out = fused + self.residual_proj(x)
+        return out

@@ -2,10 +2,6 @@ import torch
 from torch_geometric.explain import Explainer, GNNExplainer
 
 def explain_node(model, data, node_idx):
-    """
-    Examines the model's prediction for a specific node using GNNExplainer
-    to highlight the most important features and neighborhood edges.
-    """
     explainer = Explainer(
         model=model,
         algorithm=GNNExplainer(epochs=200),
@@ -24,19 +20,21 @@ def explain_node(model, data, node_idx):
     
     print("\n--- Explanation Results ---")
     
-    # Top influential features
     if explanation.node_mask is not None:
         feature_importance = explanation.node_mask[node_idx]
-        top_k_features = torch.topk(feature_importance, 5)
-        print(f"Top 5 important features (indices): {top_k_features.indices.tolist()}")
-        print(f"Top 5 important features (weights): {top_k_features.values.tolist()}")
+        top_k = torch.topk(feature_importance, 5)
+        print("Top 5 important features for this prediction:")
+        
+        feature_names = getattr(data, 'feature_names', None)
+        
+        for idx_val, w_val in zip(top_k.indices.tolist(), top_k.values.tolist()):
+            f_name = feature_names[idx_val] if feature_names and idx_val < len(feature_names) else f"Idx {idx_val}"
+            print(f"  - {f_name} (weight: {w_val:.4f})")
 
-    # Top influential edges
     if explanation.edge_mask is not None:
         edge_mask = explanation.edge_mask
         top_k_edges = torch.topk(edge_mask, 5)
         source_nodes = data.edge_index[0, top_k_edges.indices]
         print(f"Top 5 influential neighbors mapping to this node: {source_nodes.tolist()}")
-        print(f"Edge weights: {top_k_edges.values.tolist()}")
 
     return explanation

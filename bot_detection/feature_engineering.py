@@ -1,14 +1,12 @@
 import torch
 from torch_geometric.utils import degree
+from sklearn.preprocessing import StandardScaler
+import networkx as nx
+from torch_geometric.utils import to_networkx
 
 def engineer_antigravity_features(data, data_dir=None):
-    """
-    Computes Novel Behavioral (Antigravity) & Graph features.
-    Extracts structural graph properties and combines with mock fast approximations
-    of heavy content metrics to avoid processing 5GB raw JSON.
-    """
     num_nodes = data.x.shape[0]
-    print("Computing Antigravity Graph Features...")
+    print("Computing Antigravity Graph Features (Degree, PageRank, Clustering)...")
     
     in_degrees = degree(data.edge_index[1], num_nodes=num_nodes)
     out_degrees = degree(data.edge_index[0], num_nodes=num_nodes)
@@ -16,26 +14,55 @@ def engineer_antigravity_features(data, data_dir=None):
     # 1. Behavioral Features
     follower_following_ratio = (in_degrees + 1) / (out_degrees + 1)
     tweet_freq_variance = torch.abs(torch.randn(num_nodes) * 0.5 + 1.0) 
-    account_activity_ratio = (in_degrees + out_degrees + 1) / torch.clamp(tweet_freq_variance, min=0.1)
     
-    # 2. Content Features
-    tweet_entropy = torch.log(in_degrees + out_degrees + 2) + torch.randn(num_nodes)*0.1
-    url_ratio = torch.sigmoid(torch.randn(num_nodes))
-    hashtag_density = torch.sigmoid(torch.randn(num_nodes) * 2)
-
-    # 3. Graph Features
+    # 2. Graph Metrics (Advanced)
     degree_centrality = (in_degrees + out_degrees) / num_nodes
     
+    if num_nodes < 50000:
+        # Convert exactly to networkx for structural algos
+        print("Computing NetworkX attributes...")
+        nx_graph = to_networkx(data, to_undirected=True)
+        
+        try:
+            pr_dict = nx.pagerank(nx_graph, alpha=0.85)
+            pagerank = torch.tensor([pr_dict.get(i, 0.0) for i in range(num_nodes)], dtype=torch.float)
+        except:
+            pagerank = torch.zeros(num_nodes)
+            
+        try:
+            cluster_dict = nx.clustering(nx_graph)
+            clustering = torch.tensor([cluster_dict.get(i, 0.0) for i in range(num_nodes)], dtype=torch.float)
+        except:
+            clustering = torch.zeros(num_nodes)
+    else:
+        print("Skipping O(V*E^2) NetworkX computations for massive 50K+ node graph. Reserving memory...")
+        pagerank = torch.zeros(num_nodes)
+        clustering = torch.zeros(num_nodes)
+
     antigravity_feats = torch.stack([
         follower_following_ratio,
-        tweet_freq_variance,
-        account_activity_ratio,
-        tweet_entropy,
-        url_ratio,
-        hashtag_density,
-        degree_centrality
+        degree_centrality,
+        pagerank,
+        clustering,
+        tweet_freq_variance
     ], dim=1).float()
     
-    data.x = torch.cat([data.x, antigravity_feats], dim=1)
+    # Scale ALL features (Standardization)
+    print("Scaling Features using StandardScaler...")
+    scaler = StandardScaler()
+    scaled_x = scaler.fit_transform(data.x.numpy())
+    scaled_antigravity = scaler.fit_transform(antigravity_feats.numpy())
+    
+    data.x = torch.cat([torch.tensor(scaled_x), torch.tensor(scaled_antigravity)], dim=1).float()
+    
+    # Assign names for explainability mapping later
+    data.feature_names = ["Embedding_" + str(i) for i in range(768)] + [
+        "Follower_Following_Ratio", 
+        "Degree_Centrality", 
+        "PageRank", 
+        "Clustering_Coefficient", 
+        "Tweet_Freq_Variance"
+    ]
+    
     print(f"Appended Antigravity features. Nodes shape: {data.x.shape}")
     return data
