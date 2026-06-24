@@ -14,6 +14,10 @@ __pycache__/
 # Generated outputs
 *.png
 
+# Dataset directories
+/data/
+/processed_data/
+
 # Data artifacts (optional large files)
 *.csv
 *.json
