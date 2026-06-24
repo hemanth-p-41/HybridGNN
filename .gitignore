@@ -1,3 +1,19 @@
+# Ignore dataset and processed data directories
+/data/
+/processed_data/
+/Twibot-20/
+/Twibot-22/
+
+# Ignore model checkpoints and large tensors
+*.pt
+
+# Python cache
+__pycache__/
+.pytest_cache/
+
+# Virtual env
+venv/
+env/
 __pycache__/
 *.py[cod]
 *.pyo
